@@ -1,0 +1,4 @@
+# Streamlit reads this when started from the repo root.
+[client]
+# Hide the Deploy button: the app needs the local Postgres, so cloud deploy cannot work.
+toolbarMode = "minimal"
