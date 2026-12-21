@@ -123,52 +123,75 @@ psql -d production -v env_user=production_user -v reader_password=$pw -f setup/0
 ## Access security on the marts
 
 Security sits on the marts, the layer people query. `raw`, `staging` and
-`intermediate` are not granted to any group, so the rules can't be bypassed
-by reading the layers below.
+`intermediate` are granted only to `data_engineer`, so the rules can't be
+bypassed by reading the layers below.
 
-| Group (NOLOGIN) | Rows                         | PII columns |
-|-----------------|------------------------------|-------------|
-| `analyst_all`   | all countries                | visible     |
-| `sales_nordics` | DK, NO, SE, FI, IS           | hidden      |
-| `sales_europe`  | DE, NL, FR, BE, AT, ES, IT   | hidden      |
+Ten groups, from narrowest to widest (each has a demo login):
+
+| #  | Group                | Demo login       | Rows                         | PII     | Tables                              |
+|----|----------------------|------------------|------------------------------|---------|-------------------------------------|
+| 1  | `sales_rep`          | `demo_rep`       | own accounts                 | visible | shop + CRM marts (no funnel report) |
+| 2  | `marketing_insights` | `demo_marketing` | all, totals only             | -       | `rpt_funnel_by_source`, `dim_products` |
+| 3  | `sales_country`      | `demo_country`   | the login's country (DK)     | hidden  | all marts                           |
+| 4  | `customer_service`   | `demo_service`   | the login's countries (Nordics) | visible | shop marts only (no CRM)         |
+| 5  | `sales_nordics`      | `demo_nordics`   | DK, NO, SE, FI, IS           | hidden  | all marts                           |
+| 6  | `sales_europe`       | `demo_europe`    | DE, NL, FR, BE, AT, ES, IT   | hidden  | all marts                           |
+| 7  | `regional_manager`   | `demo_manager`   | the login's region (Europe)  | visible | all marts                           |
+| 8  | `finance`            | `demo_finance`   | all countries                | hidden  | all marts                           |
+| 9  | `analyst_all`        | `demo_analyst`   | all                          | visible | all marts                           |
+| 10 | `data_engineer`      | `demo_engineer`  | all                          | visible | marts + raw, staging, intermediate  |
 
 PII columns: `full_name` and `email` on `dim_customers` / `dim_leads`, and
 `opportunity_name` on `fct_opportunities` (it starts with the person's
-surname). `dim_products` is open to all groups.
+surname). `dim_products` has no row filter. US rows are visible only to
+groups with all countries.
 
 How it is built:
 
-- **Groups**: `setup/04_security_roles.sql` (superuser, once). Roles are
-  cluster-wide, so the same groups work in all three databases. It also creates
-  the demo logins `demo_analyst`, `demo_nordics`, `demo_europe`.
-- **Which group sees which country**: `seeds/region_access.csv` (`*` = all).
-  A country not listed is visible only to `*` groups.
-- **Rows**: Postgres row-level security. `macros/secure_mart.sql` runs as a
-  post-hook on each mart (configured in `models/marts/_marts.yml`) and
-  re-creates the grants and the `region_access` policy every build, because
-  dbt recreates the tables. Every mart has a `country_code` to filter on
-  (customer's country for orders, lead's country for leads/opportunities/funnel).
-- **Columns**: column grants. Restricted groups get `SELECT` on every column
-  except the PII ones, so `select *` or `select email` fails for them.
-- **Group lists**: vars `full_access_roles` / `restricted_roles` in
-  `dbt_project.yml`.
+- **Roles**: `setup/04_security_roles.sql` (superuser, safe to re-run)
+  creates the groups and demo logins; roles are cluster-wide, so they work in
+  all three databases. `setup/05_demo_passwords.ps1` gives the demo logins new
+  random passwords and stores them only in your `pgpass.conf`.
+- **Tables and columns per group**: var `mart_access` in `dbt_project.yml`
+  (`pii` and an optional `models` list). PII is enforced with column grants,
+  so `select *` or `select email` fails for groups without it.
+- **Rows** (Postgres row-level security), from two seeds in schema `security`:
+  - `seeds/region_access.csv`: countries per role (`*` = all). The role can be
+    a group (everyone in `sales_nordics`) or a single login (a
+    `sales_country` or `regional_manager` member gets their own countries).
+  - `seeds/owner_access.csv`: which CRM sales owner a login is. Rows whose
+    `account_owner` (on `fct_opportunities`: `sales_owner`) matches are
+    visible to that login.
+  A row is visible if either rule matches; no match means no rows.
+- **Account owner**: `int_account_owners` takes the rep on a lead's earliest
+  opportunity; customers, their orders and leads carry it as `account_owner`.
+  Customers who did not come in via a lead have no owner.
+- `macros/secure_mart.sql` runs as a post-hook on each mart (configured in
+  `models/marts/_marts.yml`) and re-creates the grants and the `row_access`
+  policy every build, because dbt recreates the tables. Schema grants and the
+  engineer's lower-layer grants run once in `on-run-end`.
 
 The dbt user owns the tables and bypasses row-level security (downstream
 models need all rows), so never test the rules logged in as it.
+`data_engineer` can read `raw` in development only: in test and production
+`raw` is foreign tables, which need a user mapping per role.
 
-Add a group: add it to `04_security_roles.sql` and run it, add its countries
-to `region_access.csv`, add it to one of the role vars, then `dbt build`.
+Give a person access: create their login, `grant <group> to <login>`, and if
+the group's scope is per person, add them to `region_access.csv` (countries)
+or `owner_access.csv` (rep name). Add a group: add it to
+`04_security_roles.sql`, to `mart_access`, and to the seeds if it needs rows.
+Then `dbt build`.
 
 ### Test dashboards
 
 `dashboards/app.py` is a Streamlit app that logs in as a demo login you pick
 and shows sales, customers, pipeline and funnel dashboards plus an
-*Access check* tab comparing all three logins side by side.
+*Access check* tab comparing all ten logins side by side.
 
 ```powershell
 uv pip install --python .venv -r dashboards/requirements.txt
 .\.venv\Scripts\streamlit.exe run dashboards\app.py
 ```
 
-The demo logins' passwords are in `pgpass.conf` (generated when the roles
-were set up); re-running `04_security_roles.sql` with new passwords resets them.
+The demo logins' passwords are in `pgpass.conf`; run
+`setup\05_demo_passwords.ps1` to (re)generate them.

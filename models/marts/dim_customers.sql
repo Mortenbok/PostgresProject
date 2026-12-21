@@ -1,4 +1,4 @@
--- depends_on: {{ ref('region_access') }}  (used by the secure_mart post-hook)
+-- depends_on: {{ ref('region_access') }} {{ ref('owner_access') }}  (used by the secure_mart post-hook)
 with orders as (
     select
         customer_id,
@@ -56,7 +56,8 @@ select
     pl.first_lead_on,
     least(c.signed_up_on, o.first_order_on) - pl.first_lead_on  as days_lead_to_customer,
     coalesce(w.won_opportunity_count, 0)       as won_opportunity_count,
-    coalesce(w.won_opportunity_amount_dkk, 0)  as won_opportunity_amount_dkk
+    coalesce(w.won_opportunity_amount_dkk, 0)  as won_opportunity_amount_dkk,
+    ao.account_owner
 from {{ ref('stg_customers') }} as c
 left join orders as o
     on o.customer_id = c.customer_id
@@ -66,3 +67,6 @@ left join primary_lead as pl
     on pl.customer_id = c.customer_id
 left join won_opps as w
     on w.customer_id = c.customer_id
+left join {{ ref('int_account_owners') }} as ao
+    on ao.customer_id = c.customer_id
+   and ao.is_primary_lead

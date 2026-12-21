@@ -1,4 +1,4 @@
--- depends_on: {{ ref('region_access') }}  (used by the secure_mart post-hook)
+-- depends_on: {{ ref('region_access') }} {{ ref('owner_access') }}  (used by the secure_mart post-hook)
 select
     o.opportunity_id,
     o.lead_id,

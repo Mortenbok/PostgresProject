@@ -1,5 +1,8 @@
-group_role,country_code
+role_name,country_code
 analyst_all,*
+data_engineer,*
+finance,*
+marketing_insights,*
 sales_nordics,DK
 sales_nordics,NO
 sales_nordics,SE
@@ -12,3 +15,16 @@ sales_europe,BE
 sales_europe,AT
 sales_europe,ES
 sales_europe,IT
+demo_country,DK
+demo_service,DK
+demo_service,NO
+demo_service,SE
+demo_service,FI
+demo_service,IS
+demo_manager,DE
+demo_manager,NL
+demo_manager,FR
+demo_manager,BE
+demo_manager,AT
+demo_manager,ES
+demo_manager,IT

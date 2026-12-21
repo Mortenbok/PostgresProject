@@ -1,4 +1,4 @@
--- depends_on: {{ ref('region_access') }}  (used by the secure_mart post-hook)
+-- depends_on: {{ ref('region_access') }} {{ ref('owner_access') }}  (used by the secure_mart post-hook)
 with opps as (
     select
         lead_id,
@@ -25,7 +25,10 @@ select
     coalesce(o.opportunity_count, 0)      as opportunity_count,
     coalesce(o.won_opportunity_count, 0)  as won_opportunity_count,
     coalesce(o.won_amount_dkk, 0)         as won_amount_dkk,
-    o.first_opportunity_on
+    o.first_opportunity_on,
+    ao.account_owner
 from {{ ref('int_leads_matched') }} as l
 left join opps as o
     on o.lead_id = l.lead_id
+left join {{ ref('int_account_owners') }} as ao
+    on ao.lead_id = l.lead_id

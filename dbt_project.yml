@@ -15,24 +15,40 @@ vars:
   # Order statuses that count towards revenue (is_revenue / lifetime_revenue_dkk).
   revenue_statuses: ["completed", "shipped"]
 
-  # Access groups for the marts (created by setup/04_security_roles.sql).
-  # Full access: all rows and columns. Restricted: rows limited by
-  # seeds/region_access.csv and no PII columns. See macros/secure_mart.sql.
-  full_access_roles: ["analyst_all"]
-  restricted_roles: ["sales_nordics", "sales_europe"]
+  # Access groups (created by setup/04_security_roles.sql), from narrowest to
+  # widest. Per group:
+  #   pii     true = may select PII columns (names, emails, opportunity names)
+  #   models  only these marts are granted (default: every mart)
+  # Which ROWS a member sees comes from the seeds: seeds/region_access.csv
+  # (countries per group or login, '*' = all) and seeds/owner_access.csv
+  # (own accounts per login). No match = no rows. See macros/secure_mart.sql.
+  mart_access:
+    sales_rep:          {pii: true,  models: [dim_customers, dim_leads, dim_products, fct_orders, fct_order_lines, fct_opportunities]}
+    marketing_insights: {pii: false, models: [rpt_funnel_by_source, dim_products]}
+    sales_country:      {pii: false}
+    customer_service:   {pii: true,  models: [dim_customers, dim_products, fct_orders, fct_order_lines]}
+    sales_nordics:      {pii: false}
+    sales_europe:       {pii: false}
+    regional_manager:   {pii: true}
+    finance:            {pii: false}
+    analyst_all:        {pii: true}
+    data_engineer:      {pii: true}
+
+  # Also read-only on the layers below the marts (raw, staging, intermediate).
+  engineer_roles: ["data_engineer"]
 
 on-run-end:
-  - "{{ grant_marts_usage() }}"
+  - "{{ grant_layer_access() }}"
 
 seeds:
   postgres_project:
-    region_access:
-      +schema: security
-      # The row-level security policies read this table as the querying user,
-      # so every access group needs to be able to select from it.
-      +post-hook:
-        - "grant usage on schema {{ this.schema }} to {{ (var('full_access_roles') + var('restricted_roles')) | join(', ') }}"
-        - "grant select on {{ this }} to {{ (var('full_access_roles') + var('restricted_roles')) | join(', ') }}"
+    # Access seeds. The row-level security policies read them as the querying
+    # user, so every access group can select from them.
+    +schema: security
+    +post-hook: "{{ grant_security_seed() }}"
+    # Tiny tables: always drop and recreate, so column changes deploy without
+    # a manual --full-refresh in each environment.
+    +full_refresh: true
 
 models:
   postgres_project:

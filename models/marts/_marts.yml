@@ -7,7 +7,7 @@ models:
   - name: fct_order_lines
     description: One row per order item, enriched with order attributes.
     config:
-      post_hook: "{{ secure_mart('country_code') }}"
+      post_hook: "{{ secure_mart('country_code', owner_column='account_owner') }}"
     columns:
       - name: order_item_id
         description: "{{ doc('stg_order_items__order_item_id') }}"
@@ -19,6 +19,8 @@ models:
       - name: country_code
         description: "{{ doc('stg_customers__country_code') }}"
         data_tests: [not_null]
+      - name: account_owner
+        description: "{{ doc('account_owner') }}"
       - name: product_id
         description: "{{ doc('stg_order_items__product_id') }}"
       - name: ordered_on
@@ -35,7 +37,7 @@ models:
   - name: fct_orders
     description: One row per order. Amounts include all lines regardless of status.
     config:
-      post_hook: "{{ secure_mart('country_code') }}"
+      post_hook: "{{ secure_mart('country_code', owner_column='account_owner') }}"
     columns:
       - name: order_id
         description: "{{ doc('stg_orders__order_id') }}"
@@ -45,6 +47,8 @@ models:
       - name: country_code
         description: "{{ doc('stg_customers__country_code') }}"
         data_tests: [not_null]
+      - name: account_owner
+        description: "{{ doc('account_owner') }}"
       - name: ordered_on
         description: "{{ doc('stg_orders__ordered_on') }}"
       - name: status
@@ -55,7 +59,7 @@ models:
       One row per customer with order history, lifetime revenue and CRM
       attribution (primary lead, acquisition source, won opportunities).
     config:
-      post_hook: "{{ secure_mart('country_code', pii_columns=['full_name', 'email']) }}"
+      post_hook: "{{ secure_mart('country_code', owner_column='account_owner', pii_columns=['full_name', 'email']) }}"
     columns:
       - name: customer_id
         description: "{{ doc('stg_customers__customer_id') }}"
@@ -68,6 +72,8 @@ models:
         description: "{{ doc('stg_customers__country_code') }}"
       - name: signed_up_on
         description: "{{ doc('stg_customers__signed_up_on') }}"
+      - name: account_owner
+        description: "{{ doc('account_owner') }}"
       - name: acquisition_source
         description: Lead source of the customer's first lead, or 'direct' if none.
         data_tests: [not_null]
@@ -98,7 +104,7 @@ models:
   - name: dim_leads
     description: One row per lead, stitched to its customer (by email) and opportunities.
     config:
-      post_hook: "{{ secure_mart('country_code', pii_columns=['full_name', 'email']) }}"
+      post_hook: "{{ secure_mart('country_code', owner_column='account_owner', pii_columns=['full_name', 'email']) }}"
     columns:
       - name: lead_id
         description: "{{ doc('stg_leads__lead_id') }}"
@@ -117,6 +123,8 @@ models:
         description: "{{ doc('stg_leads__created_on') }}"
       - name: converted_on
         description: "{{ doc('stg_leads__converted_on') }}"
+      - name: account_owner
+        description: "{{ doc('account_owner') }}"
       - name: customer_id
         data_tests:
           - relationships:
@@ -128,7 +136,7 @@ models:
     description: One row per opportunity, with the lead's source and the matched customer.
     config:
       # opportunity_name starts with the person's surname, so it counts as PII.
-      post_hook: "{{ secure_mart('country_code', pii_columns=['opportunity_name']) }}"
+      post_hook: "{{ secure_mart('country_code', owner_column='sales_owner', pii_columns=['opportunity_name']) }}"
     columns:
       - name: opportunity_id
         description: "{{ doc('stg_opportunities__opportunity_id') }}"

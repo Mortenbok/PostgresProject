@@ -1,57 +1,54 @@
 -- Run once as a superuser (any database). Roles are cluster-wide, so the same
--- groups work in development, test and production.
+-- groups work in development, test and production. Safe to re-run.
 --
--- Creates the access groups the marts are secured for, plus one demo login per
--- group for testing (the Streamlit dashboards log in as these).
+--   psql -d postgres -f setup/04_security_roles.sql
+--   powershell -ExecutionPolicy Bypass -File setup\05_demo_passwords.ps1
 --
---   psql -d postgres -v analyst_password=... -v nordics_password=... \
---        -v europe_password=... -f setup/04_security_roles.sql
+-- Creates the 10 access groups (NOLOGIN) and one demo login per group. The
+-- demo logins get random passwords from 05_demo_passwords.ps1 (stored only in
+-- your pgpass.conf). What each group may see is configured in dbt:
+-- var('mart_access') in dbt_project.yml plus seeds/region_access.csv and
+-- seeds/owner_access.csv; macros/secure_mart.sql applies it on every build.
 --
--- Re-running is safe; it resets the demo passwords.
---
--- Groups (NOLOGIN) and what dbt grants them on the marts
--- (macros/secure_mart.sql, seeds/region_access.csv):
---   analyst_all    all rows, all columns
---   sales_nordics  DK, NO, SE, FI, IS rows only; no name/email columns
---   sales_europe   DE, NL, FR, BE, AT, ES, IT rows only; no name/email columns
--- staging, intermediate and raw are not granted to any group.
+--  #  group               demo login       rows                     PII  tables
+--  1  sales_rep           demo_rep         own accounts             yes  shop + CRM marts
+--  2  marketing_insights  demo_marketing   all (totals only)        -    funnel report, products
+--  3  sales_country       demo_country     the login's country      no   all marts
+--  4  customer_service    demo_service     the login's countries    yes  shop marts (no CRM)
+--  5  sales_nordics       demo_nordics     DK, NO, SE, FI, IS       no   all marts
+--  6  sales_europe        demo_europe      DE, NL, FR, BE, AT, ES, IT no all marts
+--  7  regional_manager    demo_manager     the login's region       yes  all marts
+--  8  finance             demo_finance     all countries            no   all marts
+--  9  analyst_all         demo_analyst     all                      yes  all marts
+-- 10  data_engineer       demo_engineer    all                      yes  marts + raw/staging/intermediate
 \set ON_ERROR_STOP on
 
--- ---------------------------------------------------------------- groups
-select not exists (select from pg_roles where rolname = 'analyst_all')   as need_analyst \gset
-select not exists (select from pg_roles where rolname = 'sales_nordics') as need_nordics \gset
-select not exists (select from pg_roles where rolname = 'sales_europe')  as need_europe \gset
-\if :need_analyst
-    create role analyst_all nologin;
-\endif
-\if :need_nordics
-    create role sales_nordics nologin;
-\endif
-\if :need_europe
-    create role sales_europe nologin;
-\endif
+create temp table access_groups (n int, group_role text, demo_login text);
+insert into access_groups values
+    ( 1, 'sales_rep',          'demo_rep'),
+    ( 2, 'marketing_insights', 'demo_marketing'),
+    ( 3, 'sales_country',      'demo_country'),
+    ( 4, 'customer_service',   'demo_service'),
+    ( 5, 'sales_nordics',      'demo_nordics'),
+    ( 6, 'sales_europe',       'demo_europe'),
+    ( 7, 'regional_manager',   'demo_manager'),
+    ( 8, 'finance',            'demo_finance'),
+    ( 9, 'analyst_all',        'demo_analyst'),
+    (10, 'data_engineer',      'demo_engineer');
 
-grant connect on database development, test, production
-    to analyst_all, sales_nordics, sales_europe;
+-- Create what's missing; make the demo logins members of their group.
+select format('create role %I nologin', group_role)
+from access_groups
+where not exists (select from pg_roles where rolname = group_role) \gexec
 
--- ----------------------------------------------------------- demo logins
-select not exists (select from pg_roles where rolname = 'demo_analyst') as need_demo_analyst \gset
-select not exists (select from pg_roles where rolname = 'demo_nordics') as need_demo_nordics \gset
-select not exists (select from pg_roles where rolname = 'demo_europe')  as need_demo_europe \gset
-\if :need_demo_analyst
-    create role demo_analyst login;
-\endif
-\if :need_demo_nordics
-    create role demo_nordics login;
-\endif
-\if :need_demo_europe
-    create role demo_europe login;
-\endif
+select format('create role %I login', demo_login)
+from access_groups
+where not exists (select from pg_roles where rolname = demo_login) \gexec
 
-alter role demo_analyst with login password :'analyst_password';
-alter role demo_nordics with login password :'nordics_password';
-alter role demo_europe  with login password :'europe_password';
+select format('grant %I to %I', group_role, demo_login)
+from access_groups \gexec
 
-grant analyst_all   to demo_analyst;
-grant sales_nordics to demo_nordics;
-grant sales_europe  to demo_europe;
+select format('grant connect on database development, test, production to %I', group_role)
+from access_groups \gexec
+
+select n, group_role, demo_login from access_groups order by n;
