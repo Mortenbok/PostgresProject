@@ -181,6 +181,20 @@ models:
         description: "{{ doc('stg_leads__lead_source') }}"
       - name: country_code
         description: "{{ doc('stg_leads__country_code') }}"
+      - name: lead_to_customer_rate
+        description: >
+          customers / leads: the share of people who became customers. A ratio: never sum or average it across rows. Re-aggregate as
+          sum(customers) / sum(leads), or use the lead_to_customer_rate metric.
+        meta:
+          aggregation: ratio
+          numerator: "customers"
+          denominator: "leads"
+        data_tests:
+          - ratio_matches:
+              arguments:
+                numerator: "customers"
+                denominator: "leads"
+                precision: 3
     data_tests:
       - unique_combination:
           arguments:
@@ -264,11 +278,47 @@ models:
       - name: customer_revenue_dkk
         description: Lifetime revenue of those customers, DKK.
       - name: cost_per_lead_dkk
-        description: spend_dkk / leads. Null when there were no leads.
+        description: >
+          spend_dkk / leads, in whole DKK. Null when there were no leads. A ratio: never sum or average it across rows. Re-aggregate as
+          sum(spend_dkk) / sum(leads), or use the cost_per_lead metric.
+        meta:
+          aggregation: ratio
+          numerator: "spend_dkk"
+          denominator: "leads"
+        data_tests:
+          - ratio_matches:
+              arguments:
+                numerator: "spend_dkk"
+                denominator: "leads"
+                precision: 0
       - name: cost_per_customer_dkk
-        description: spend_dkk / customers. Null when there were no customers.
+        description: >
+          spend_dkk / customers, in whole DKK. Null when there were no customers. A ratio: never sum or average it across rows. Re-aggregate as
+          sum(spend_dkk) / sum(customers), or use the cost_per_customer metric.
+        meta:
+          aggregation: ratio
+          numerator: "spend_dkk"
+          denominator: "customers"
+        data_tests:
+          - ratio_matches:
+              arguments:
+                numerator: "spend_dkk"
+                denominator: "customers"
+                precision: 0
       - name: return_on_spend
-        description: customer_revenue_dkk / spend_dkk. Null when nothing was spent.
+        description: >
+          customer_revenue_dkk / spend_dkk. Null when nothing was spent. A ratio: never sum or average it across rows. Re-aggregate as
+          sum(customer_revenue_dkk) / sum(spend_dkk), or use the return_on_spend metric.
+        meta:
+          aggregation: ratio
+          numerator: "customer_revenue_dkk"
+          denominator: "spend_dkk"
+        data_tests:
+          - ratio_matches:
+              arguments:
+                numerator: "customer_revenue_dkk"
+                denominator: "spend_dkk"
+                precision: 2
     data_tests:
       - unique_combination:
           arguments:
@@ -317,7 +367,19 @@ models:
       - name: won_amount_dkk
         description: Amount of the deals won this month, DKK.
       - name: win_rate
-        description: deals_won / (deals_won + deals_lost). Null in months with no closed deals.
+        description: >
+          deals_won / (deals_won + deals_lost). Null in months with no closed deals. A ratio: never sum or average it across rows. Re-aggregate as
+          sum(deals_won) / sum(deals_won + deals_lost), or use the win_rate metric.
+        meta:
+          aggregation: ratio
+          numerator: "deals_won"
+          denominator: "deals_won + deals_lost"
+        data_tests:
+          - ratio_matches:
+              arguments:
+                numerator: "deals_won"
+                denominator: "deals_won + deals_lost"
+                precision: 3
     data_tests:
       - unique_combination:
           arguments:

@@ -39,9 +39,12 @@ select
     coalesce(f.leads, 0)                             as leads,
     coalesce(f.customers, 0)                         as customers,
     coalesce(f.customer_revenue_dkk, 0)              as customer_revenue_dkk,
-    round(s.spend_dkk::numeric / nullif(f.leads, 0), 0)                as cost_per_lead_dkk,
-    round(s.spend_dkk::numeric / nullif(f.customers, 0), 0)            as cost_per_customer_dkk,
-    round(f.customer_revenue_dkk::numeric / nullif(s.spend_dkk, 0), 2) as return_on_spend
+    -- Ratios use the same zero-filled values as the columns above, so spend
+    -- with no revenue shows a return of 0 (not null) and leads from free
+    -- channels cost 0. Null only when the denominator is 0.
+    round(coalesce(s.spend_dkk, 0)::numeric / nullif(f.leads, 0), 0)                   as cost_per_lead_dkk,
+    round(coalesce(s.spend_dkk, 0)::numeric / nullif(f.customers, 0), 0)               as cost_per_customer_dkk,
+    round(coalesce(f.customer_revenue_dkk, 0)::numeric / nullif(s.spend_dkk, 0), 2)    as return_on_spend
 from spend as s
 full outer join funnel as f
     on  f.month = s.month

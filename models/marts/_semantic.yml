@@ -1,0 +1,281 @@
+version: 2
+
+# Semantic layer: every business measure defined once, next to the models.
+#
+# Rule for the marts: tables store additive building blocks (counts, amounts)
+# and ratios are metrics computed from them at query time, so they stay correct
+# for any slice (a month, a team, a country, all of them). A stored ratio column
+# in a report is a convenience; never sum or average it (see ratio_matches in
+# _marts.yml, which checks each one against its parts).
+#
+# These definitions are tool-neutral. dbt's semantic layer (MetricFlow) can
+# serve them; in Snowflake they map one-to-one onto a semantic view; in a thin
+# Power BI model each metric becomes one DAX measure with the same formula.
+# Access rules still come from the database: a metric is computed only over the
+# rows the viewer's login may see.
+
+semantic_models:
+  - name: order_lines
+    description: Order lines, for revenue and order counts.
+    model: ref('fct_order_lines')
+    defaults:
+      agg_time_dimension: ordered_on
+    entities:
+      - name: order_line
+        type: primary
+        expr: order_item_id
+      - name: order
+        type: foreign
+        expr: order_id
+      - name: customer
+        type: foreign
+        expr: customer_id
+      - name: product
+        type: foreign
+        expr: product_id
+    dimensions:
+      - name: ordered_on
+        type: time
+        type_params:
+          time_granularity: day
+      - name: country_code
+        type: categorical
+      - name: account_owner
+        type: categorical
+      - name: status
+        type: categorical
+    measures:
+      - name: revenue_dkk
+        description: Line amounts of orders that count as revenue (not cancelled or returned).
+        agg: sum
+        expr: case when is_revenue then line_amount_dkk else 0 end
+      - name: revenue_orders
+        description: Distinct orders that count as revenue.
+        agg: count_distinct
+        expr: case when is_revenue then order_id end
+      - name: items_sold
+        agg: sum
+        expr: case when is_revenue then quantity else 0 end
+
+  - name: sales_performance
+    description: Sales results per rep, month and country (restricted report).
+    model: ref('rpt_sales_performance')
+    primary_entity: sales_performance_row
+    defaults:
+      agg_time_dimension: performance_month
+    dimensions:
+      - name: performance_month
+        type: time
+        expr: month
+        type_params:
+          time_granularity: month
+      - name: sales_owner
+        type: categorical
+      - name: team_manager
+        type: categorical
+      - name: sales_director
+        type: categorical
+      - name: country_code
+        type: categorical
+    measures:
+      - name: leads_assigned
+        agg: sum
+      - name: opportunities_created
+        agg: sum
+      - name: pipeline_created_dkk
+        agg: sum
+      - name: deals_won
+        agg: sum
+      - name: deals_lost
+        agg: sum
+      - name: deals_closed
+        description: Deals won plus deals lost.
+        agg: sum
+        expr: deals_won + deals_lost
+      - name: won_amount_dkk
+        agg: sum
+
+  - name: funnel_by_source
+    description: Lead-to-customer funnel per lead source, country and month.
+    model: ref('rpt_funnel_by_source')
+    primary_entity: funnel_row
+    defaults:
+      agg_time_dimension: lead_month
+    dimensions:
+      - name: lead_month
+        type: time
+        type_params:
+          time_granularity: month
+      - name: lead_source
+        type: categorical
+      - name: country_code
+        type: categorical
+    measures:
+      - name: leads
+        agg: sum
+      - name: qualified_leads
+        agg: sum
+      - name: leads_with_opportunity
+        agg: sum
+      - name: funnel_customers
+        agg: sum
+        expr: customers
+
+  - name: marketing_roi
+    description: Marketing spend against the funnel it produced, per channel, country and month.
+    model: ref('rpt_marketing_roi')
+    primary_entity: marketing_roi_row
+    defaults:
+      agg_time_dimension: spend_month
+    dimensions:
+      - name: spend_month
+        type: time
+        expr: month
+        type_params:
+          time_granularity: month
+      - name: channel
+        type: categorical
+      - name: country_code
+        type: categorical
+    measures:
+      - name: spend_dkk
+        agg: sum
+      - name: marketing_leads
+        agg: sum
+        expr: leads
+      - name: marketing_customers
+        agg: sum
+        expr: customers
+      - name: marketing_customer_revenue_dkk
+        agg: sum
+        expr: customer_revenue_dkk
+
+metrics:
+  # Shop
+  - name: revenue_dkk
+    label: Revenue (DKK)
+    description: Revenue from orders that were not cancelled or returned.
+    type: simple
+    type_params:
+      measure: revenue_dkk
+  - name: revenue_orders
+    label: Orders
+    type: simple
+    type_params:
+      measure: revenue_orders
+  - name: average_order_value_dkk
+    label: Average order value (DKK)
+    description: Revenue divided by the number of revenue orders.
+    type: ratio
+    type_params:
+      numerator: revenue_dkk
+      denominator: revenue_orders
+
+  # Sales performance
+  - name: deals_won
+    label: Deals won
+    type: simple
+    type_params:
+      measure: deals_won
+  - name: deals_closed
+    label: Deals closed
+    type: simple
+    type_params:
+      measure: deals_closed
+  - name: won_amount_dkk
+    label: Won amount (DKK)
+    type: simple
+    type_params:
+      measure: won_amount_dkk
+  - name: pipeline_created_dkk
+    label: Pipeline created (DKK)
+    type: simple
+    type_params:
+      measure: pipeline_created_dkk
+  - name: opportunities_created
+    label: Opportunities created
+    type: simple
+    type_params:
+      measure: opportunities_created
+  - name: leads_assigned
+    label: Leads assigned
+    type: simple
+    type_params:
+      measure: leads_assigned
+  - name: win_rate
+    label: Win rate
+    description: Deals won divided by deals closed (won plus lost).
+    type: ratio
+    type_params:
+      numerator: deals_won
+      denominator: deals_closed
+
+  # Funnel
+  - name: leads
+    label: Leads
+    type: simple
+    type_params:
+      measure: leads
+  - name: funnel_customers
+    label: Customers from leads
+    type: simple
+    type_params:
+      measure: funnel_customers
+  - name: leads_with_opportunity
+    label: Leads with an opportunity
+    type: simple
+    type_params:
+      measure: leads_with_opportunity
+  - name: lead_to_customer_rate
+    label: Lead-to-customer rate
+    type: ratio
+    type_params:
+      numerator: funnel_customers
+      denominator: leads
+  - name: lead_to_opportunity_rate
+    label: Lead-to-opportunity rate
+    type: ratio
+    type_params:
+      numerator: leads_with_opportunity
+      denominator: leads
+
+  # Marketing
+  - name: spend_dkk
+    label: Marketing spend (DKK)
+    type: simple
+    type_params:
+      measure: spend_dkk
+  - name: marketing_leads
+    label: Leads from marketing channels
+    type: simple
+    type_params:
+      measure: marketing_leads
+  - name: marketing_customers
+    label: Customers from marketing channels
+    type: simple
+    type_params:
+      measure: marketing_customers
+  - name: marketing_customer_revenue_dkk
+    label: Revenue from marketing customers (DKK)
+    type: simple
+    type_params:
+      measure: marketing_customer_revenue_dkk
+  - name: cost_per_lead
+    label: Cost per lead (DKK)
+    type: ratio
+    type_params:
+      numerator: spend_dkk
+      denominator: marketing_leads
+  - name: cost_per_customer
+    label: Cost per customer (DKK)
+    type: ratio
+    type_params:
+      numerator: spend_dkk
+      denominator: marketing_customers
+  - name: return_on_spend
+    label: Return on spend
+    description: Revenue from marketing customers per DKK spent.
+    type: ratio
+    type_params:
+      numerator: marketing_customer_revenue_dkk
+      denominator: spend_dkk

@@ -19,8 +19,16 @@ raw           (sources, loaded outside dbt)
   -> intermediate (views)   int_leads_matched, int_account_owners
   -> marts        (tables)  fct_order_lines, fct_orders, fct_opportunities,
                             fct_support_tickets, dim_customers, dim_products,
-                            dim_leads, rpt_funnel_by_source, rpt_marketing_roi
+                            dim_leads, rpt_funnel_by_source, rpt_marketing_roi,
+                            rpt_sales_performance
+security      (tables)  owner_scope (sales hierarchy, read by the row policies)
+utilities     (tables)  metricflow_time_spine (calendar for the semantic layer)
 ```
+
+Prefixes: `stg_` staging, `int_` intermediate, `dim_` dimension (who/what),
+`fct_` fact (events you count or sum), `rpt_` report (aggregated for one use).
+In a raw / staging / curated / analytics setup, `dim_`/`fct_` are curated and
+`rpt_` is analytics.
 
 ### How CRM and shop data are stitched
 
@@ -139,6 +147,30 @@ psql -d production -v env_user=production_user -v reader_password=$pw -f setup/0
 - Column change on an existing raw table: drop that foreign table in test/prod
   (and dependent views; `dbt build` recreates them) and re-run `02_link_raw.sql`.
 - test/prod builds need the development database to be up.
+
+## Measures and the semantic layer
+
+Business measures are defined once, in `models/marts/_semantic.yml`: 4 semantic
+models (order lines, sales performance, funnel, marketing ROI) and 22 metrics
+such as `revenue_dkk`, `win_rate`, `lead_to_customer_rate` and
+`return_on_spend`. The rule:
+
+- **Tables store additive parts** (counts, amounts). They can be summed over
+  any slice: month, team, country, all.
+- **Ratios are metrics**, computed from those parts at query time:
+  `win_rate = sum(deals_won) / sum(deals_won + deals_lost)`. Never sum or
+  average a stored ratio column; the dashboards re-aggregate from the parts.
+- **Stored ratio columns are checked**: the `ratio_matches` test
+  (`tests/generic/ratio_matches.sql`) fails if a report's ratio differs from
+  its own parts. Ratio columns also carry `meta: {aggregation: ratio,
+  numerator, denominator}` so tools and people can see how to re-aggregate.
+
+The definitions are tool-neutral. dbt's semantic layer (MetricFlow) can serve
+them, a Snowflake semantic view maps onto them one to one, and in a thin
+Power BI model each metric is one DAX measure with the same formula. Access
+rules still come from the database: a metric only ever sums the rows the
+viewer's login may see. MetricFlow needs `metricflow_time_spine`
+(`models/utilities`, engineers only).
 
 ## Access security on the marts
 

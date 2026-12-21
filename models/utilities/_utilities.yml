@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: metricflow_time_spine
+    description: Calendar of days used by the semantic layer to place metrics in time.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        description: A calendar day.
+        granularity: day
+        data_tests: [unique, not_null]

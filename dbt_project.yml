@@ -84,3 +84,7 @@ models:
     marts:
       +schema: marts
       +materialized: table
+    utilities:
+      # Helper tables for dbt itself (the semantic layer's calendar); engineers only.
+      +schema: utilities
+      +materialized: table
