@@ -1,4 +1,4 @@
--- depends_on: {{ ref('region_access') }} {{ ref('owner_access') }}  (used by the secure_mart post-hook)
+-- depends_on: {{ ref('region_access') }} {{ ref('owner_scope') }}  (used by the secure_mart post-hook)
 -- Marketing return on spend: campaign spend set against the leads, customers
 -- and revenue each channel brought in, per month, channel and country.
 -- Spend weeks count in the month they start in; leads, customers and revenue

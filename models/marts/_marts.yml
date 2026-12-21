@@ -273,3 +273,52 @@ models:
       - unique_combination:
           arguments:
             columns: [month, channel, country_code]
+
+  - name: rpt_sales_performance
+    description: >
+      Sales performance per sales rep, month and country: leads assigned,
+      opportunities and pipeline created (by created month), deals won and
+      lost and won amount (by close month), and win rate, with the rep's team
+      manager and sales director. Restricted (var restricted_models): a rep
+      sees their own rows, a manager the rows of everyone below them in
+      seeds/sales_org.csv, data engineers everything.
+    config:
+      post_hook: "{{ secure_mart('country_code', owner_column='sales_owner') }}"
+    columns:
+      - name: month
+        description: First day of the month.
+        data_tests: [not_null]
+      - name: sales_owner
+        description: "{{ doc('stg_opportunities__sales_owner') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('sales_org')
+                field: person
+      - name: team_manager
+        description: The rep's team manager (sales_org.manager).
+        data_tests: [not_null]
+      - name: sales_director
+        description: The team manager's manager (a sales director).
+      - name: country_code
+        description: Country of the leads and opportunities.
+        data_tests: [not_null]
+      - name: leads_assigned
+        description: Leads assigned to the rep that came in this month.
+      - name: opportunities_created
+        description: Opportunities the rep opened this month.
+      - name: pipeline_created_dkk
+        description: Total amount of those opportunities, DKK.
+      - name: deals_won
+        description: Opportunities the rep closed as won this month.
+      - name: deals_lost
+        description: Opportunities the rep closed as lost this month.
+      - name: won_amount_dkk
+        description: Amount of the deals won this month, DKK.
+      - name: win_rate
+        description: deals_won / (deals_won + deals_lost). Null in months with no closed deals.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month, sales_owner, country_code]

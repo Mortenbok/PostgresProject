@@ -146,8 +146,8 @@ Security sits on the marts, the layer people query. `raw`, `staging` and
 `intermediate` are granted only to `data_engineer`, so the rules can't be
 bypassed by reading the layers below.
 
-Twelve groups (each has a demo login); 1-10 run from narrowest to widest,
-11-12 were added later:
+Thirteen groups (each has a demo login, `sales_manager` has three); 1-10 run
+from narrowest to widest, 11-13 were added later:
 
 | #  | Group                | Demo login       | Rows                         | PII     | Tables                              |
 |----|----------------------|------------------|------------------------------|---------|-------------------------------------|
@@ -163,9 +163,30 @@ Twelve groups (each has a demo login); 1-10 run from narrowest to widest,
 | 10 | `data_engineer`      | `demo_engineer`  | all                          | visible | marts + raw, staging, intermediate  |
 | 11 | `support_agent`      | `demo_support`   | the login's country (DK)     | visible | `dim_customers`, `fct_support_tickets` |
 | 12 | `marketing_nordics`  | `demo_mkt_nordics` | DK, NO, SE, FI, IS, totals only | -   | `rpt_funnel_by_source`, `rpt_marketing_roi`, `dim_products` |
+| 13 | `sales_manager`      | `demo_team_mgr`, `demo_director`, `demo_vp` | accounts of everyone below them in the sales org | visible | shop + CRM marts, `rpt_sales_performance` |
 
 Support tickets also go to `sales_rep` (own accounts) and `customer_service`;
 the marketing ROI report also goes to `marketing_insights`.
+
+**Sales hierarchy.** `seeds/sales_org.csv` is the sales org (person, title,
+manager): VP Maria Olsen > two sales directors > four team managers > ten
+reps. `models/security/owner_scope.sql` walks it with a recursive CTE, so a
+login in `owner_access.csv` gets its own name *plus everyone below it*:
+
+| Login           | Is             | Sees reps                       |
+|-----------------|----------------|---------------------------------|
+| `demo_rep`      | Anne Holm      | herself                         |
+| `demo_team_mgr` | Karin Dahl     | her 3 reps (Nordics North)      |
+| `demo_director` | Henrik Sand    | his 2 team managers' 5 reps     |
+| `demo_vp`       | Maria Olsen    | all 10 reps                     |
+
+Changing who reports to whom is a one-line edit in `sales_org.csv` and a
+`dbt build`; no grants change. `rpt_sales_performance` (month x rep x country:
+leads assigned, opportunities and pipeline created, deals won/lost, won
+amount, win rate, team manager, director) is listed in var `restricted_models`,
+so only groups that name it get it: `sales_rep`, `sales_manager` and, via
+`extra_models`, `data_engineer`. Groups without a `models` list (all marts)
+do not get it.
 
 PII columns: `full_name` and `email` on `dim_customers` / `dim_leads`, and
 `opportunity_name` on `fct_opportunities` (it starts with the person's
@@ -182,13 +203,14 @@ How it is built:
 - **Tables and columns per group**: var `mart_access` in `dbt_project.yml`
   (`pii` and an optional `models` list). PII is enforced with column grants,
   so `select *` or `select email` fails for groups without it.
-- **Rows** (Postgres row-level security), from two seeds in schema `security`:
+- **Rows** (Postgres row-level security), from seeds in schema `security`:
   - `seeds/region_access.csv`: countries per role (`*` = all). The role can be
     a group (everyone in `sales_nordics`) or a single login (a
     `sales_country` or `regional_manager` member gets their own countries).
-  - `seeds/owner_access.csv`: which CRM sales owner a login is. Rows whose
-    `account_owner` (on `fct_opportunities`: `sales_owner`) matches are
-    visible to that login.
+  - `seeds/owner_access.csv`: which CRM sales owner a login is, expanded down
+    the sales org into `security.owner_scope`. Rows whose `account_owner` (on
+    `fct_opportunities` / `rpt_sales_performance`: `sales_owner`) is in the
+    login's scope are visible to it.
   A row is visible if either rule matches; no match means no rows.
 - **Account owner**: `int_account_owners` takes the rep the lead was assigned
   to in the CRM (`stg_lead_assignments`), so a rep also sees their own leads
@@ -207,7 +229,7 @@ models need all rows), so never test the rules logged in as it.
 
 Give a person access: create their login, `grant <group> to <login>`, and if
 the group's scope is per person, add them to `region_access.csv` (countries)
-or `owner_access.csv` (rep name). Add a group: add it to
+or `owner_access.csv` (rep or manager name; a new rep goes in `sales_org.csv`). Add a group: add it to
 `04_security_roles.sql`, to `mart_access`, and to the seeds if it needs rows.
 Then `dbt build`.
 
@@ -215,8 +237,23 @@ Then `dbt build`.
 
 `dashboards/app.py` is a Streamlit app that logs in as a demo login you pick
 and shows sales, customers, pipeline, funnel, support and marketing ROI
-dashboards. Two tabs compare all twelve logins side by side, each cell queried
-as that login:
+dashboards. Every visual responds to the sidebar filters (period, country,
+lead source, sales rep, product category, lost reason):
+
+- **Click to filter**: click a bar, segment or bubble and its value becomes the
+  filter for every chart (*Clear filters* resets). Charts that combine layers
+  (labels on bars, the break-even line) can't be clicked; Streamlit doesn't
+  support selections on them.
+- **Drill down**: each tab has a *Drill down* expander with the rows behind
+  its charts (first 500), respecting the filters and the login's access; PII
+  columns are left out for groups without PII. On *Pipeline*, pick a band of
+  the lead flow to list those leads.
+- **Sales team**: a heatmap of rep x month for the chosen metric (won amount,
+  deals won, win rate, opportunities, leads), won amount per rep coloured by
+  team, and a per-team table. Click a cell to list that rep's deals that
+  month. What a manager sees is decided by the database (above), not the app.
+
+Two tabs compare all logins side by side, each cell queried as that login:
 
 - *Compare groups*: a map placing every group by row reach and detail (worked
   out live from what its login can query), a heatmap of the share of each

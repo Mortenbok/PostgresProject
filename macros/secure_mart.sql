@@ -9,25 +9,31 @@
     country_column  Column with the row's country. Rows are visible to roles
                     that region_access gives that country (or '*').
     owner_column    Column with the row's sales owner. Rows are visible to
-                    logins that owner_access maps to that owner.
+                    logins whose scope includes that owner: the person the
+                    login is (owner_access) and everyone below them in the
+                    sales organisation (security.owner_scope).
                     With both set, either rule lets a row through. With
                     neither, there is no row filter (e.g. dim_products).
     pii_columns     Columns only groups with pii: true may select.
 
-  A group is granted the table only if its `models` list includes it (or it
-  has no list). dbt drops and recreates mart tables on every run, which
+  A group is granted the table if its `models` or `extra_models` list
+  includes it, or if it has no `models` list and the table is not in
+  var('restricted_models') (marts only named groups may see, such as the
+  sales performance report). dbt drops and recreates mart tables on every run, which
   removes grants and policies, so this runs every time. The table owner (the
   dbt user) bypasses row-level security, so downstream models see all rows.
 
-  Models that use it must depend on the seeds:
-    -- depends_on: {{ ref('region_access') }} {{ ref('owner_access') }}
+  Models that use it must depend on the access tables:
+    -- depends_on: {{ ref('region_access') }} {{ ref('owner_scope') }}
 #}
 {% macro secure_mart(country_column=none, owner_column=none, pii_columns=[]) %}
     {%- set granted = [] -%}
     {%- set full = [] -%}
     {%- set limited = [] -%}
+    {%- set restricted = var('restricted_models', []) -%}
     {%- for role, cfg in var('mart_access').items() -%}
-        {%- if cfg.get('models') is none or this.identifier in cfg.get('models') -%}
+        {%- set listed = this.identifier in (cfg.get('models') or []) + (cfg.get('extra_models') or []) -%}
+        {%- if listed or (cfg.get('models') is none and this.identifier not in restricted) -%}
             {%- do granted.append(role) -%}
             {%- if cfg.get('pii', false) or not pii_columns -%}
                 {%- do full.append(role) -%}
@@ -85,7 +91,7 @@
             {%- if owner_column %}
             exists (
                 select 1
-                from {{ ref('owner_access') }} as o
+                from {{ ref('owner_scope') }} as o
                 where o.sales_owner = {{ table }}.{{ adapter.quote(owner_column) }}
                   and pg_has_role(current_user, o.role_name, 'MEMBER')
             )
@@ -115,7 +121,7 @@
     {%- set mart_schemas = [] -%}
     {%- set lower_schemas = [] -%}
     {%- for node in graph.nodes.values() -%}
-        {%- if node.resource_type == 'model' and node.fqn[1] == 'marts' -%}
+        {%- if node.resource_type == 'model' and node.fqn[1] in ('marts', 'security') -%}
             {%- if node.schema not in mart_schemas %}{% do mart_schemas.append(node.schema) %}{% endif -%}
         {%- elif node.resource_type == 'model' -%}
             {%- if node.schema not in lower_schemas %}{% do lower_schemas.append(node.schema) %}{% endif -%}

@@ -18,12 +18,14 @@ vars:
   # Access groups (created by setup/04_security_roles.sql), from narrowest to
   # widest. Per group:
   #   pii     true = may select PII columns (names, emails, opportunity names)
-  #   models  only these marts are granted (default: every mart)
+  #   models  only these marts are granted (default: every mart that is not
+  #           in restricted_models)
+  #   extra_models  restricted marts granted on top of the default
   # Which ROWS a member sees comes from the seeds: seeds/region_access.csv
   # (countries per group or login, '*' = all) and seeds/owner_access.csv
   # (own accounts per login). No match = no rows. See macros/secure_mart.sql.
   mart_access:
-    sales_rep:          {pii: true,  models: [dim_customers, dim_leads, dim_products, fct_orders, fct_order_lines, fct_opportunities, fct_support_tickets]}
+    sales_rep:          {pii: true,  models: [dim_customers, dim_leads, dim_products, fct_orders, fct_order_lines, fct_opportunities, fct_support_tickets, rpt_sales_performance]}
     marketing_insights: {pii: false, models: [rpt_funnel_by_source, rpt_marketing_roi, dim_products]}
     sales_country:      {pii: false}
     customer_service:   {pii: true,  models: [dim_customers, dim_products, fct_orders, fct_order_lines, fct_support_tickets]}
@@ -32,10 +34,18 @@ vars:
     regional_manager:   {pii: true}
     finance:            {pii: false}
     analyst_all:        {pii: true}
-    data_engineer:      {pii: true}
+    data_engineer:      {pii: true,  extra_models: [rpt_sales_performance]}
     # Added later, so numbered 11 and 12 rather than sorted by width.
     support_agent:      {pii: true,  models: [dim_customers, fct_support_tickets]}
     marketing_nordics:  {pii: false, models: [rpt_funnel_by_source, rpt_marketing_roi, dim_products]}
+    # Sales managers at every level. Which reps' rows a manager sees comes
+    # from the sales organisation (seeds/sales_org.csv): their team, their
+    # managers' teams, or everyone (security.owner_scope).
+    sales_manager:      {pii: true,  models: [dim_customers, dim_leads, dim_products, fct_orders, fct_order_lines, fct_opportunities, fct_support_tickets, rpt_sales_performance]}
+
+  # Marts only groups that name them in models / extra_models may see.
+  # Sales performance per person is visible only up the reporting line.
+  restricted_models: ["rpt_sales_performance"]
 
   # Also read-only on the layers below the marts (raw, staging, intermediate).
   engineer_roles: ["data_engineer"]
@@ -66,6 +76,11 @@ models:
     intermediate:
       +schema: intermediate
       +materialized: view
+    security:
+      # Access tables the row-level security policies read (like the seeds).
+      +schema: security
+      +materialized: table
+      +post-hook: "{{ grant_security_seed() }}"
     marts:
       +schema: marts
       +materialized: table

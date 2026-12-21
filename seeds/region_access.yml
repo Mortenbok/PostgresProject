@@ -28,22 +28,50 @@ seeds:
 
   - name: owner_access
     description: >
-      "Own accounts" access: which CRM sales owner a login is. Members of
-      sales_rep see only mart rows whose account_owner (or, on
-      fct_opportunities, sales_owner) is listed here for them. Every
-      role_name must exist in Postgres.
+      "Own accounts" access: which person in the sales organisation a login
+      is (a sales rep or a manager). The login sees mart rows whose
+      account_owner (or sales_owner) is that person or anyone below them in
+      seeds/sales_org.csv; models/security/owner_scope.sql resolves the
+      hierarchy. Every role_name must exist in Postgres.
     config:
       column_types:
         role_name: text
         sales_owner: text
     columns:
       - name: role_name
-        description: Postgres login of the sales rep.
+        description: Postgres login of the sales rep or manager.
         data_tests: [not_null]
       - name: sales_owner
-        description: The rep's name as it appears in the CRM (sales_owner / account_owner).
+        description: The person's name as in sales_org.csv (for reps, as in the CRM's sales_owner / account_owner).
         data_tests: [not_null]
     data_tests:
       - unique_combination:
           arguments:
             columns: [role_name, sales_owner]
+
+  - name: sales_org
+    description: >
+      The sales organisation: one row per person with their title and manager.
+      Sales reps report to team managers, team managers to sales directors,
+      directors to the VP Sales (who has no manager). Rep names match the CRM's
+      sales owners. Drives the hierarchical "own accounts" scope in
+      models/security/owner_scope.sql: a manager sees everyone below them.
+    config:
+      column_types:
+        person: text
+        title: text
+        manager: text
+    columns:
+      - name: person
+        description: Full name of the person.
+        data_tests: [unique, not_null]
+      - name: title
+        description: Job title (Sales Rep, Team Manager ..., Sales Director ..., VP Sales).
+        data_tests: [not_null]
+      - name: manager
+        description: Name of the person they report to. Empty for the VP Sales.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('sales_org')
+                field: person

@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: owner_scope
+    description: >
+      Which sales reps' rows each login may see under the "own accounts" rule:
+      the person the login is (seeds/owner_access.csv) plus everyone below
+      them in the sales organisation (seeds/sales_org.csv), resolved
+      recursively. Row-level security on the marts matches account_owner /
+      sales_owner against sales_owner here for the querying login.
+    columns:
+      - name: role_name
+        description: Postgres login (or group) the scope belongs to.
+        data_tests: [not_null]
+      - name: sales_owner
+        description: >
+          A person whose rows the login may see: the login's own person, or
+          someone who reports to them directly or indirectly.
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [role_name, sales_owner]

@@ -1,0 +1,18 @@
+person,title,manager
+Maria Olsen,VP Sales,
+Henrik Sand,Sales Director Nordics,Maria Olsen
+Sophie Laurent,Sales Director International,Maria Olsen
+Karin Dahl,Team Manager Nordics North,Henrik Sand
+Erik Vang,Team Manager Nordics South,Henrik Sand
+Julia Brandt,Team Manager Europe,Sophie Laurent
+Ryan Brooks,Team Manager Americas,Sophie Laurent
+Anne Holm,Sales Rep,Karin Dahl
+Jonas Berg,Sales Rep,Karin Dahl
+Mikko Laine,Sales Rep,Karin Dahl
+Sofie Lund,Sales Rep,Erik Vang
+Mads Krogh,Sales Rep,Erik Vang
+Lena Fischer,Sales Rep,Julia Brandt
+Pieter de Vries,Sales Rep,Julia Brandt
+Camille Moreau,Sales Rep,Julia Brandt
+Marco Bianchi,Sales Rep,Julia Brandt
+Emily Carter,Sales Rep,Ryan Brooks
