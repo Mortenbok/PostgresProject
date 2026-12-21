@@ -33,3 +33,18 @@ sources:
         columns:
           - name: id
             data_tests: [unique, not_null]
+      - name: raw_support_tickets
+        description: >
+          Service desk tickets (setup/06_service_marketing_data.sql). Linked to
+          the shop by customer_id and, for order questions, order_id.
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+      - name: raw_marketing_spend
+        description: >
+          Weekly campaign spend per channel and country, as exported from the
+          ad platforms and finance (setup/06_service_marketing_data.sql).
+          Channel names match CRM lead sources once cleaned.
+        columns:
+          - name: id
+            data_tests: [unique, not_null]

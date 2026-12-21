@@ -13,11 +13,12 @@ dbt project for the local PostgreSQL 19 server (`localhost:5432`).
 ```
 raw           (sources, loaded outside dbt)
   -> staging      (views)   stg_customers, stg_orders, stg_order_items, stg_products,
-                            stg_leads, stg_opportunities
-  -> intermediate (views)   int_leads_matched
+                            stg_leads, stg_opportunities,
+                            stg_support_tickets, stg_marketing_spend
+  -> intermediate (views)   int_leads_matched, int_account_owners
   -> marts        (tables)  fct_order_lines, fct_orders, fct_opportunities,
-                            dim_customers, dim_products, dim_leads,
-                            rpt_funnel_by_source
+                            fct_support_tickets, dim_customers, dim_products,
+                            dim_leads, rpt_funnel_by_source, rpt_marketing_roi
 ```
 
 ### How CRM and shop data are stitched
@@ -42,8 +43,20 @@ script runs: `setup/03_sample_data.sql` (deterministic for a given
 `end_date`; run as `development_user`, ~1.5 minutes). It builds ~3,000
 customers in 13 countries, ~33,000 orders, 63 products, ~6,500 leads and
 ~4,300 opportunities, with growth, seasonality, market and product launches,
-price changes, discounts, returns and sloppy CRM input. Re-run it with a new
-`end_date` to roll the data forward, then `dbt build`.
+price changes, discounts, returns and sloppy CRM input.
+
+`setup/06_service_marketing_data.sql` (run after it, same `end_date`) adds two
+more sources built on that data:
+
+- `raw_support_tickets` (~3,600): service desk tickets for returns, delivery,
+  payment, complaints and account questions, with regional agents, resolution
+  times, satisfaction scores and a free-text subject (treated as personal
+  data). Customers move from phone to chat in 2026.
+- `raw_marketing_spend` (~5,000): weekly spend per channel and country with
+  impressions and clicks. Channels match CRM lead sources, so
+  `rpt_marketing_roi` sets spend against leads, customers and revenue.
+
+Re-run both with a new `end_date` to roll the data forward, then `dbt build`.
 
 Schemas are named `staging` / `marts` in every environment
 (see `macros/generate_schema_name.sql`). Revenue statuses are the
@@ -115,7 +128,8 @@ psql -d test       -v env_user=test_user       -v reader_password=$pw -f setup/0
 psql -d production -v env_user=production_user -v reader_password=$pw -f setup/02_link_raw.sql
 ```
 
-- New raw table in development: re-run `02_link_raw.sql` to link it.
+- New raw table in development: re-run `02_link_raw.sql` without the password
+  to link it (`psql -d test -v env_user=test_user -f setup/02_link_raw.sql`).
 - Column change on an existing raw table: drop that foreign table in test/prod
   (and dependent views; `dbt build` recreates them) and re-run `02_link_raw.sql`.
 - test/prod builds need the development database to be up.
@@ -126,7 +140,8 @@ Security sits on the marts, the layer people query. `raw`, `staging` and
 `intermediate` are granted only to `data_engineer`, so the rules can't be
 bypassed by reading the layers below.
 
-Ten groups, from narrowest to widest (each has a demo login):
+Twelve groups (each has a demo login); 1-10 run from narrowest to widest,
+11-12 were added later:
 
 | #  | Group                | Demo login       | Rows                         | PII     | Tables                              |
 |----|----------------------|------------------|------------------------------|---------|-------------------------------------|
@@ -140,10 +155,16 @@ Ten groups, from narrowest to widest (each has a demo login):
 | 8  | `finance`            | `demo_finance`   | all countries                | hidden  | all marts                           |
 | 9  | `analyst_all`        | `demo_analyst`   | all                          | visible | all marts                           |
 | 10 | `data_engineer`      | `demo_engineer`  | all                          | visible | marts + raw, staging, intermediate  |
+| 11 | `support_agent`      | `demo_support`   | the login's country (DK)     | visible | `dim_customers`, `fct_support_tickets` |
+| 12 | `marketing_nordics`  | `demo_mkt_nordics` | DK, NO, SE, FI, IS, totals only | -   | `rpt_funnel_by_source`, `rpt_marketing_roi`, `dim_products` |
+
+Support tickets also go to `sales_rep` (own accounts) and `customer_service`;
+the marketing ROI report also goes to `marketing_insights`.
 
 PII columns: `full_name` and `email` on `dim_customers` / `dim_leads`, and
 `opportunity_name` on `fct_opportunities` (it starts with the person's
-surname). `dim_products` has no row filter. US rows are visible only to
+surname), and `subject` on `fct_support_tickets` (free text that can hold a
+name). `dim_products` has no row filter. US rows are visible only to
 groups with all countries.
 
 How it is built:
@@ -185,8 +206,14 @@ Then `dbt build`.
 ### Test dashboards
 
 `dashboards/app.py` is a Streamlit app that logs in as a demo login you pick
-and shows sales, customers, pipeline and funnel dashboards plus an
-*Access check* tab comparing all ten logins side by side.
+and shows sales, customers, pipeline, funnel, support and marketing ROI
+dashboards. Two tabs compare all twelve logins side by side, each cell queried
+as that login:
+
+- *Compare groups*: a map placing every group by row reach and detail (worked
+  out live from what its login can query), a heatmap of the share of each
+  table every group sees, and one customer record as every group sees it.
+- *Access check*: raw counts and refusals per login and table.
 
 ```powershell
 uv pip install --python .venv -r dashboards/requirements.txt

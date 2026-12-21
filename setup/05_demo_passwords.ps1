@@ -12,7 +12,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $logins = @('demo_rep', 'demo_marketing', 'demo_country', 'demo_service', 'demo_nordics',
-            'demo_europe', 'demo_manager', 'demo_finance', 'demo_analyst', 'demo_engineer')
+            'demo_europe', 'demo_manager', 'demo_finance', 'demo_analyst', 'demo_engineer',
+            'demo_support', 'demo_mkt_nordics')
 
 function New-Password {
     $chars = [char[]]'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'

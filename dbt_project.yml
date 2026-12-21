@@ -23,16 +23,19 @@ vars:
   # (countries per group or login, '*' = all) and seeds/owner_access.csv
   # (own accounts per login). No match = no rows. See macros/secure_mart.sql.
   mart_access:
-    sales_rep:          {pii: true,  models: [dim_customers, dim_leads, dim_products, fct_orders, fct_order_lines, fct_opportunities]}
-    marketing_insights: {pii: false, models: [rpt_funnel_by_source, dim_products]}
+    sales_rep:          {pii: true,  models: [dim_customers, dim_leads, dim_products, fct_orders, fct_order_lines, fct_opportunities, fct_support_tickets]}
+    marketing_insights: {pii: false, models: [rpt_funnel_by_source, rpt_marketing_roi, dim_products]}
     sales_country:      {pii: false}
-    customer_service:   {pii: true,  models: [dim_customers, dim_products, fct_orders, fct_order_lines]}
+    customer_service:   {pii: true,  models: [dim_customers, dim_products, fct_orders, fct_order_lines, fct_support_tickets]}
     sales_nordics:      {pii: false}
     sales_europe:       {pii: false}
     regional_manager:   {pii: true}
     finance:            {pii: false}
     analyst_all:        {pii: true}
     data_engineer:      {pii: true}
+    # Added later, so numbered 11 and 12 rather than sorted by width.
+    support_agent:      {pii: true,  models: [dim_customers, fct_support_tickets]}
+    marketing_nordics:  {pii: false, models: [rpt_funnel_by_source, rpt_marketing_roi, dim_products]}
 
   # Also read-only on the layers below the marts (raw, staging, intermediate).
   engineer_roles: ["data_engineer"]

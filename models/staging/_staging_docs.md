@@ -185,3 +185,85 @@ When the opportunity was created (raw `created_at`).
 {% docs stg_opportunities__close_on %}
 Expected or actual close date of the opportunity (raw `close_date`).
 {% enddocs %}
+
+{# ---------------------------------------------------------- stg_support_tickets #}
+
+{% docs stg_support_tickets__ticket_id %}
+Service desk ticket id (raw `id`). Primary key of the ticket.
+{% enddocs %}
+
+{% docs stg_support_tickets__customer_id %}
+Customer the ticket is about (shop customer id).
+{% enddocs %}
+
+{% docs stg_support_tickets__order_id %}
+Order the ticket is about. Null for account questions (address, login, data requests).
+{% enddocs %}
+
+{% docs stg_support_tickets__opened_at %}
+When the ticket was opened.
+{% enddocs %}
+
+{% docs stg_support_tickets__closed_at %}
+When the ticket was resolved. Null while the ticket is still open.
+{% enddocs %}
+
+{% docs stg_support_tickets__channel %}
+How the customer got in touch, lower-cased: email, phone or chat.
+{% enddocs %}
+
+{% docs stg_support_tickets__category %}
+What the ticket is about, lower-cased with underscores: return, delivery,
+product_question, cancellation, payment, complaint, account or other.
+{% enddocs %}
+
+{% docs stg_support_tickets__priority %}
+Ticket priority, lower-cased: high, normal or low.
+{% enddocs %}
+
+{% docs stg_support_tickets__agent %}
+Service agent who handled the ticket. Agents work per region (Nordics, Europe, US).
+{% enddocs %}
+
+{% docs stg_support_tickets__satisfaction_score %}
+Customer satisfaction survey score from 1 (poor) to 5 (great). Null when the
+customer did not answer the survey or the ticket is still open.
+{% enddocs %}
+
+{% docs stg_support_tickets__subject %}
+Ticket subject as typed by the customer or agent. Free text that can contain
+the customer's name, so it is personal data: only groups with pii: true may
+select it in the marts.
+{% enddocs %}
+
+{# ---------------------------------------------------------- stg_marketing_spend #}
+
+{% docs stg_marketing_spend__spend_id %}
+Spend line id (raw `id`). Primary key.
+{% enddocs %}
+
+{% docs stg_marketing_spend__week_start %}
+Monday of the week the spend belongs to.
+{% enddocs %}
+
+{% docs stg_marketing_spend__channel %}
+Marketing channel, cleaned like stg_leads.lead_source (lower case, underscores):
+web, paid_social, newsletter, trade_show, outbound, referral, partner or webinar.
+{% enddocs %}
+
+{% docs stg_marketing_spend__country_code %}
+Upper-cased ISO country code of the market the spend targets.
+{% enddocs %}
+
+{% docs stg_marketing_spend__spend_dkk %}
+Campaign spend for the week, in DKK.
+{% enddocs %}
+
+{% docs stg_marketing_spend__impressions %}
+Ad impressions (newsletter: emails sent). Null for channels without
+impressions, such as trade shows and outbound.
+{% enddocs %}
+
+{% docs stg_marketing_spend__clicks %}
+Clicks on ads or newsletter links. Null where impressions are null.
+{% enddocs %}

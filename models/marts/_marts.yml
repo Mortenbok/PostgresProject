@@ -185,3 +185,91 @@ models:
       - unique_combination:
           arguments:
             columns: [lead_month, lead_source, country_code]
+
+  - name: fct_support_tickets
+    description: >
+      One row per service desk ticket, with the customer's country and account
+      owner and the time it took to resolve.
+    config:
+      # The subject is free text that can hold the customer's name.
+      post_hook: "{{ secure_mart('country_code', owner_column='account_owner', pii_columns=['subject']) }}"
+    columns:
+      - name: ticket_id
+        description: "{{ doc('stg_support_tickets__ticket_id') }}"
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "{{ doc('stg_support_tickets__customer_id') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: order_id
+        description: "{{ doc('stg_support_tickets__order_id') }}"
+      - name: country_code
+        description: "{{ doc('stg_customers__country_code') }}"
+        data_tests: [not_null]
+      - name: account_owner
+        description: "{{ doc('account_owner') }}"
+      - name: opened_at
+        description: "{{ doc('stg_support_tickets__opened_at') }}"
+      - name: opened_on
+        description: Date the ticket was opened.
+      - name: closed_at
+        description: "{{ doc('stg_support_tickets__closed_at') }}"
+      - name: is_open
+        description: True while the ticket is not resolved (closed_at is null).
+      - name: resolution_hours
+        description: Hours from opened to closed, one decimal. Null while open.
+      - name: channel
+        description: "{{ doc('stg_support_tickets__channel') }}"
+      - name: category
+        description: "{{ doc('stg_support_tickets__category') }}"
+      - name: priority
+        description: "{{ doc('stg_support_tickets__priority') }}"
+      - name: agent
+        description: "{{ doc('stg_support_tickets__agent') }}"
+      - name: satisfaction_score
+        description: "{{ doc('stg_support_tickets__satisfaction_score') }}"
+      - name: subject
+        description: "{{ doc('stg_support_tickets__subject') }}"
+
+  - name: rpt_marketing_roi
+    description: >
+      Marketing return on spend per month, channel and country: campaign spend
+      against the leads, customers and customer revenue the channel brought in
+      (from rpt_funnel_by_source). Spend weeks count in the month they start in.
+    config:
+      post_hook: "{{ secure_mart('country_code') }}"
+    columns:
+      - name: month
+        description: First day of the month.
+        data_tests: [not_null]
+      - name: channel
+        description: "{{ doc('stg_marketing_spend__channel') }} Same values as lead_source."
+        data_tests: [not_null]
+      - name: country_code
+        description: "{{ doc('stg_marketing_spend__country_code') }}"
+        data_tests: [not_null]
+      - name: spend_dkk
+        description: Campaign spend in the month, DKK (0 for free channels).
+      - name: impressions
+        description: "{{ doc('stg_marketing_spend__impressions') }}"
+      - name: clicks
+        description: "{{ doc('stg_marketing_spend__clicks') }}"
+      - name: leads
+        description: People whose first lead came in this month via this channel.
+      - name: customers
+        description: Of those leads, how many became customers.
+      - name: customer_revenue_dkk
+        description: Lifetime revenue of those customers, DKK.
+      - name: cost_per_lead_dkk
+        description: spend_dkk / leads. Null when there were no leads.
+      - name: cost_per_customer_dkk
+        description: spend_dkk / customers. Null when there were no customers.
+      - name: return_on_spend
+        description: customer_revenue_dkk / spend_dkk. Null when nothing was spent.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month, channel, country_code]

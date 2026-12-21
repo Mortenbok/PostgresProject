@@ -4,7 +4,7 @@
 --   psql -d postgres -f setup/04_security_roles.sql
 --   powershell -ExecutionPolicy Bypass -File setup\05_demo_passwords.ps1
 --
--- Creates the 10 access groups (NOLOGIN) and one demo login per group. The
+-- Creates the 12 access groups (NOLOGIN) and one demo login per group. The
 -- demo logins get random passwords from 05_demo_passwords.ps1 (stored only in
 -- your pgpass.conf). What each group may see is configured in dbt:
 -- var('mart_access') in dbt_project.yml plus seeds/region_access.csv and
@@ -21,6 +21,8 @@
 --  8  finance             demo_finance     all countries            no   all marts
 --  9  analyst_all         demo_analyst     all                      yes  all marts
 -- 10  data_engineer       demo_engineer    all                      yes  marts + raw/staging/intermediate
+-- 11  support_agent       demo_support     the login's country      yes  customers + support tickets
+-- 12  marketing_nordics   demo_mkt_nordics DK, NO, SE, FI, IS (totals) -  funnel + marketing ROI reports
 \set ON_ERROR_STOP on
 
 create temp table access_groups (n int, group_role text, demo_login text);
@@ -34,7 +36,9 @@ insert into access_groups values
     ( 7, 'regional_manager',   'demo_manager'),
     ( 8, 'finance',            'demo_finance'),
     ( 9, 'analyst_all',        'demo_analyst'),
-    (10, 'data_engineer',      'demo_engineer');
+    (10, 'data_engineer',      'demo_engineer'),
+    (11, 'support_agent',      'demo_support'),
+    (12, 'marketing_nordics',  'demo_mkt_nordics');
 
 -- Create what's missing; make the demo logins members of their group.
 select format('create role %I nologin', group_role)

@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: stg_support_tickets
+    description: >
+      One row per service desk ticket, from raw.raw_support_tickets. Channel,
+      category and priority are trimmed and lower-cased (category with
+      underscores). The subject is free text and can hold the customer's name,
+      so it is treated as personal data in the marts.
+    columns:
+      - name: ticket_id
+        description: "{{ doc('stg_support_tickets__ticket_id') }}"
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "{{ doc('stg_support_tickets__customer_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: order_id
+        description: "{{ doc('stg_support_tickets__order_id') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: opened_at
+        description: "{{ doc('stg_support_tickets__opened_at') }}"
+        data_tests: [not_null]
+      - name: closed_at
+        description: "{{ doc('stg_support_tickets__closed_at') }}"
+      - name: channel
+        description: "{{ doc('stg_support_tickets__channel') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["email", "phone", "chat"]
+      - name: category
+        description: "{{ doc('stg_support_tickets__category') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["return", "delivery", "product_question", "cancellation",
+                         "payment", "complaint", "account", "other"]
+      - name: priority
+        description: "{{ doc('stg_support_tickets__priority') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["high", "normal", "low"]
+      - name: agent
+        description: "{{ doc('stg_support_tickets__agent') }}"
+      - name: satisfaction_score
+        description: "{{ doc('stg_support_tickets__satisfaction_score') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: subject
+        description: "{{ doc('stg_support_tickets__subject') }}"

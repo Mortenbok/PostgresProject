@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: stg_marketing_spend
+    description: >
+      One row per week, marketing channel and country with campaign spend,
+      from raw.raw_marketing_spend. Channel is cleaned exactly like
+      stg_leads.lead_source, so spend can be set against the leads and
+      customers each channel brings in.
+    columns:
+      - name: spend_id
+        description: "{{ doc('stg_marketing_spend__spend_id') }}"
+        data_tests: [unique, not_null]
+      - name: week_start
+        description: "{{ doc('stg_marketing_spend__week_start') }}"
+        data_tests: [not_null]
+      - name: channel
+        description: "{{ doc('stg_marketing_spend__channel') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["web", "paid_social", "newsletter", "trade_show", "outbound",
+                         "referral", "partner", "webinar"]
+      - name: country_code
+        description: "{{ doc('stg_marketing_spend__country_code') }}"
+        data_tests: [not_null]
+      - name: spend_dkk
+        description: "{{ doc('stg_marketing_spend__spend_dkk') }}"
+      - name: impressions
+        description: "{{ doc('stg_marketing_spend__impressions') }}"
+      - name: clicks
+        description: "{{ doc('stg_marketing_spend__clicks') }}"
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [week_start, channel, country_code]
