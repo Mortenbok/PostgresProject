@@ -37,8 +37,13 @@ lead --(lead_id)--> opportunity
 - `tests/assert_won_opportunities_have_customer.sql` warns about won deals
   that can't be tied to a shop customer.
 
-The CRM data is generated sample data: `setup/03_crm_sample_data.sql`
-(deterministic; run as `development_user`).
+All raw data is generated sample data covering 2025-01-01 up to the day the
+script runs: `setup/03_sample_data.sql` (deterministic for a given
+`end_date`; run as `development_user`, ~1.5 minutes). It builds ~3,000
+customers in 13 countries, ~33,000 orders, 63 products, ~6,500 leads and
+~4,300 opportunities, with growth, seasonality, market and product launches,
+price changes, discounts, returns and sloppy CRM input. Re-run it with a new
+`end_date` to roll the data forward, then `dbt build`.
 
 Schemas are named `staging` / `marts` in every environment
 (see `macros/generate_schema_name.sql`). Revenue statuses are the
@@ -124,8 +129,8 @@ by reading the layers below.
 | Group (NOLOGIN) | Rows                         | PII columns |
 |-----------------|------------------------------|-------------|
 | `analyst_all`   | all countries                | visible     |
-| `sales_nordics` | DK, NO, SE                   | hidden      |
-| `sales_europe`  | DE, NL, FR                   | hidden      |
+| `sales_nordics` | DK, NO, SE, FI, IS           | hidden      |
+| `sales_europe`  | DE, NL, FR, BE, AT, ES, IT   | hidden      |
 
 PII columns: `full_name` and `email` on `dim_customers` / `dim_leads`, and
 `opportunity_name` on `fct_opportunities` (it starts with the person's

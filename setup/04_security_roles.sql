@@ -12,8 +12,8 @@
 -- Groups (NOLOGIN) and what dbt grants them on the marts
 -- (macros/secure_mart.sql, seeds/region_access.csv):
 --   analyst_all    all rows, all columns
---   sales_nordics  DK, NO, SE rows only; no name/email columns
---   sales_europe   DE, NL, FR rows only; no name/email columns
+--   sales_nordics  DK, NO, SE, FI, IS rows only; no name/email columns
+--   sales_europe   DE, NL, FR, BE, AT, ES, IT rows only; no name/email columns
 -- staging, intermediate and raw are not granted to any group.
 \set ON_ERROR_STOP on
 

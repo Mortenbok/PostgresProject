@@ -3,6 +3,12 @@ analyst_all,*
 sales_nordics,DK
 sales_nordics,NO
 sales_nordics,SE
+sales_nordics,FI
+sales_nordics,IS
 sales_europe,DE
 sales_europe,NL
 sales_europe,FR
+sales_europe,BE
+sales_europe,AT
+sales_europe,ES
+sales_europe,IT

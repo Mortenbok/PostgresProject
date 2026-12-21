@@ -15,8 +15,8 @@ from psycopg.types.numeric import FloatLoader
 
 LOGINS = {
     "demo_analyst": "analyst_all: all countries, all columns",
-    "demo_nordics": "sales_nordics: DK, NO, SE; no names or emails",
-    "demo_europe": "sales_europe: DE, NL, FR; no names or emails",
+    "demo_nordics": "sales_nordics: DK, NO, SE, FI, IS; no names or emails",
+    "demo_europe": "sales_europe: DE, NL, FR, BE, AT, ES, IT; no names or emails",
 }
 DATABASES = ["development", "test", "production"]
 
