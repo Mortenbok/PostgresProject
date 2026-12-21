@@ -37,10 +37,11 @@ models:
 
   - name: int_account_owners
     description: >
-      One row per lead that has an opportunity, with its account owner: the
-      sales rep on the lead's earliest opportunity. A customer's account owner
-      is the owner of their primary lead (is_primary_lead). Feeds account_owner
-      in the marts, which "own accounts" row-level security filters on.
+      One row per lead with its account owner: the sales rep the CRM assigned
+      the lead to when it came in (stg_lead_assignments), falling back to the
+      rep on the lead's earliest opportunity. A customer's account owner is the
+      owner of their primary lead (is_primary_lead). Feeds account_owner in the
+      marts, which "own accounts" row-level security filters on.
     columns:
       - name: lead_id
         description: "{{ doc('stg_leads__lead_id') }}"

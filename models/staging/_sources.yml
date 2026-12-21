@@ -33,6 +33,13 @@ sources:
         columns:
           - name: id
             data_tests: [unique, not_null]
+      - name: raw_lead_assignments
+        description: >
+          CRM lead owner per lead: the sales rep the lead was assigned to when
+          it came in (setup/07_lead_assignments.sql).
+        columns:
+          - name: lead_id
+            data_tests: [unique, not_null]
       - name: raw_support_tickets
         description: >
           Service desk tickets (setup/06_service_marketing_data.sql). Linked to

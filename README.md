@@ -14,7 +14,8 @@ dbt project for the local PostgreSQL 19 server (`localhost:5432`).
 raw           (sources, loaded outside dbt)
   -> staging      (views)   stg_customers, stg_orders, stg_order_items, stg_products,
                             stg_leads, stg_opportunities,
-                            stg_support_tickets, stg_marketing_spend
+                            stg_support_tickets, stg_marketing_spend,
+                            stg_lead_assignments
   -> intermediate (views)   int_leads_matched, int_account_owners
   -> marts        (tables)  fct_order_lines, fct_orders, fct_opportunities,
                             fct_support_tickets, dim_customers, dim_products,
@@ -56,7 +57,12 @@ more sources built on that data:
   impressions and clicks. Channels match CRM lead sources, so
   `rpt_marketing_roi` sets spend against leads, customers and revenue.
 
-Re-run both with a new `end_date` to roll the data forward, then `dbt build`.
+`setup/07_lead_assignments.sql` (run after 03) adds `raw_lead_assignments`: the
+CRM lead owner per lead, assigned to a rep of the lead's region when it comes
+in. Leads that became an opportunity keep that opportunity's rep.
+
+Re-run 03, 06 and 07 with a new `end_date` to roll the data forward, then
+`dbt build`.
 
 Schemas are named `staging` / `marts` in every environment
 (see `macros/generate_schema_name.sql`). Revenue statuses are the
@@ -184,9 +190,11 @@ How it is built:
     `account_owner` (on `fct_opportunities`: `sales_owner`) matches are
     visible to that login.
   A row is visible if either rule matches; no match means no rows.
-- **Account owner**: `int_account_owners` takes the rep on a lead's earliest
-  opportunity; customers, their orders and leads carry it as `account_owner`.
-  Customers who did not come in via a lead have no owner.
+- **Account owner**: `int_account_owners` takes the rep the lead was assigned
+  to in the CRM (`stg_lead_assignments`), so a rep also sees their own leads
+  that have not become an opportunity yet; customers, their orders, tickets and
+  leads carry it as `account_owner`. Customers who did not come in via a lead
+  have no owner.
 - `macros/secure_mart.sql` runs as a post-hook on each mart (configured in
   `models/marts/_marts.yml`) and re-creates the grants and the `row_access`
   policy every build, because dbt recreates the tables. Schema grants and the

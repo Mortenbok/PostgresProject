@@ -267,3 +267,18 @@ impressions, such as trade shows and outbound.
 {% docs stg_marketing_spend__clicks %}
 Clicks on ads or newsletter links. Null where impressions are null.
 {% enddocs %}
+
+{# --------------------------------------------------------- stg_lead_assignments #}
+
+{% docs stg_lead_assignments__lead_id %}
+Lead the assignment is for (CRM lead id). One assignment per lead.
+{% enddocs %}
+
+{% docs stg_lead_assignments__lead_owner %}
+Sales rep the lead was assigned to when it came in, trimmed. A lead that later
+gets an opportunity keeps this rep on its first opportunity.
+{% enddocs %}
+
+{% docs stg_lead_assignments__assigned_on %}
+Date the lead was assigned (the day it came in).
+{% enddocs %}

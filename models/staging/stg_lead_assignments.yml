@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: stg_lead_assignments
+    description: >
+      One row per lead with the sales rep it was assigned to when it came in,
+      from raw.raw_lead_assignments. Every lead has an owner from day one,
+      whether or not it ever turns into an opportunity.
+    columns:
+      - name: lead_id
+        description: "{{ doc('stg_lead_assignments__lead_id') }}"
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_leads')
+                field: lead_id
+      - name: lead_owner
+        description: "{{ doc('stg_lead_assignments__lead_owner') }}"
+        data_tests: [not_null]
+      - name: assigned_on
+        description: "{{ doc('stg_lead_assignments__assigned_on') }}"

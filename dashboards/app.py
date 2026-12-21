@@ -8,6 +8,7 @@ grants allow. Passwords come from pgpass.conf (setup/05_demo_passwords.ps1).
 """
 
 import altair as alt
+import plotly.graph_objects as go
 import pandas as pd
 import psycopg
 import streamlit as st
@@ -225,7 +226,112 @@ def render_customers():
 
 
 # -------------------------------------------------------------------- pipeline
+# Same colour per outcome in every pipeline visual.
+OUTCOMES = {
+    "Closed won": "#43a047",
+    "Closed lost": "#e53935",
+    "Still open": "#f9a825",
+    "No opportunity": "#b0bec5",
+}
+
+
+def rgba(hex_color: str, alpha: float) -> str:
+    h = hex_color.lstrip("#")
+    return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {alpha})"
+
+
+def render_lead_flow():
+    """Leads -> opportunity or not -> closed won / closed lost / still open."""
+    df = must("""
+        with opp as (
+            select lead_id,
+                   bool_or(is_won)                           as won,
+                   bool_or(not is_closed)                    as still_open,
+                   sum(amount_dkk) filter (where is_won)     as won_dkk
+            from marts.fct_opportunities
+            group by lead_id
+        )
+        select l.lead_source,
+               case when o.lead_id is null then 'No opportunity'
+                    when o.won        then 'Closed won'
+                    when o.still_open then 'Still open'
+                    else 'Closed lost' end                   as outcome,
+               count(*)                                      as leads,
+               coalesce(sum(o.won_dkk), 0)::float8           as won_dkk
+        from marts.dim_leads as l
+        left join opp as o using (lead_id)
+        group by 1, 2
+    """)
+    if df.empty:
+        st.info("No leads are visible to your group (row-level security).")
+        return
+    n = df.groupby("outcome")["leads"].sum().reindex(list(OUTCOMES), fill_value=0).astype(int)
+    leads = int(n.sum())
+    with_opp = leads - n["No opportunity"]
+    closed = n["Closed won"] + n["Closed lost"]
+
+    st.subheader("From lead to closed deal")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Leads", f"{leads:,}")
+    c2.metric("Got an opportunity", f"{with_opp:,}", f"{with_opp / leads:.0%} of leads", delta_color="off")
+    c3.metric("Win rate", f"{n['Closed won'] / closed:.0%}" if closed else "-",
+              f"{n['Closed won']:,} won of {closed:,} closed", delta_color="off")
+    c4.metric("Won (DKK)", dkk(df["won_dkk"].sum()))
+
+    pct = lambda part, whole: f"{part / whole:.0%}" if whole else "-"
+    nodes = [
+        ("Leads", leads, "#546e7a", f"<b>Leads</b><br>{leads:,}"),
+        ("Opportunity", with_opp, "#1e88e5", f"<b>Got an opportunity</b><br>{with_opp:,} · {pct(with_opp, leads)}"),
+        ("No opportunity", n["No opportunity"], OUTCOMES["No opportunity"],
+         f"<b>No opportunity</b><br>{n['No opportunity']:,} · {pct(n['No opportunity'], leads)}"),
+        ("Closed won", n["Closed won"], OUTCOMES["Closed won"],
+         f"<b>Closed won</b><br>{n['Closed won']:,} · {pct(n['Closed won'], with_opp)}"),
+        ("Closed lost", n["Closed lost"], OUTCOMES["Closed lost"],
+         f"<b>Closed lost</b><br>{n['Closed lost']:,} · {pct(n['Closed lost'], with_opp)}"),
+        ("Still open", n["Still open"], OUTCOMES["Still open"],
+         f"<b>Still open</b><br>{n['Still open']:,} · {pct(n['Still open'], with_opp)}"),
+    ]
+    links = [(0, 1), (0, 2), (1, 3), (1, 4), (1, 5)]
+    links = [(s, t) for s, t in links if nodes[t][1] > 0]
+    fig = go.Figure(go.Sankey(
+        arrangement="snap",
+        node=dict(label=[x[3] for x in nodes], color=[x[2] for x in nodes],
+                  pad=28, thickness=26, line=dict(width=0),
+                  hovertemplate="%{label}<extra></extra>"),
+        link=dict(source=[s for s, _ in links], target=[t for _, t in links],
+                  value=[int(nodes[t][1]) for _, t in links],
+                  color=[rgba(nodes[t][2], 0.35) for _, t in links],
+                  hovertemplate="%{value:,} leads<extra></extra>"),
+    ))
+    fig.update_layout(height=430, margin=dict(l=8, r=8, t=8, b=8), font=dict(size=14))
+    st.plotly_chart(fig, config={"displayModeBar": False})
+    st.caption("Counts lead records. A lead with several opportunities counts once: won if any was "
+               "won, else still open if any is open, else lost. Percentages after the opportunity "
+               "step are of leads that got one.")
+
+    st.subheader("Outcome by lead source")
+    mix = df.copy()
+    mix["share"] = mix["leads"] / mix.groupby("lead_source")["leads"].transform("sum")
+    won_share = mix[mix.outcome == "Closed won"].set_index("lead_source")["share"]
+    order = won_share.reindex(mix["lead_source"].unique()).fillna(0).sort_values(ascending=False).index.tolist()
+    mix["order"] = mix["outcome"].map({o: i for i, o in enumerate(OUTCOMES)})
+    st.altair_chart(
+        alt.Chart(mix).mark_bar().encode(
+            y=alt.Y("lead_source:N", sort=order, title=None),
+            x=alt.X("sum(leads):Q", stack="normalize", title="Share of the source's leads",
+                    axis=alt.Axis(format="%")),
+            color=alt.Color("outcome:N", title="Outcome",
+                            scale=alt.Scale(domain=list(OUTCOMES), range=list(OUTCOMES.values()))),
+            order=alt.Order("order:Q"),
+            tooltip=["lead_source", "outcome", "leads", alt.Tooltip("share:Q", format=".0%")],
+        ).properties(height=34 * len(order))
+    )
+    st.caption("Sorted by share of leads won.")
+    st.divider()
+
+
 def render_pipeline():
+    render_lead_flow()
     k = must("""
         select count(*) as opps,
                count(*) filter (where not is_closed) as open_opps,
